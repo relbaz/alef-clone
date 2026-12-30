@@ -1,13 +1,9 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages (alef-clone)
 
-# One Pages site holds two builds:
-#   release → /alef/          (production)
-#   main    → /alef/staging/  (staging)
-# A push to either branch rebuilds both, because each deploy replaces the whole site.
-
+# The clone serves one build of main at /alef-clone/ (the original repo's two-build release/staging setup is not used here).
 on:
   push:
-    branches: [release, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,44 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: release
-          path: prod
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          path: staging
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: |
-            prod/package-lock.json
-            staging/package-lock.json
-
-      - name: Build production (release)
-        working-directory: prod
-        run: npm ci && npm test && npm run build
+      - run: npm ci
+      - run: sed -i 's#/alef/favicon.svg#/alef-clone/favicon.svg#' index.html */index.html
+      - run: npm run build
         env:
-          VITE_TTS_ENDPOINT: ${{ secrets.VITE_TTS_ENDPOINT }}
-
-      - name: Build staging (main)
-        working-directory: staging
-        # lint, boundaries and dead code only here: release has no eslint until it is fast-forwarded, and it only gets commits that passed this step
-        run: npm ci && npm run check && npm test && npm run build
-        env:
-          VITE_TTS_ENDPOINT: ${{ secrets.VITE_TTS_ENDPOINT }}
-          ALEF_STAGING: '1'
-
-      - name: Put staging under production
-        run: |
-          mkdir site
-          cp -r prod/dist/. site/
-          cp -r staging/dist site/staging
-
+          ALEF_BASE: /alef-clone/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: './site'
+          path: './dist'
 
   deploy:
     needs: build
