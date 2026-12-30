@@ -1,6 +1,7 @@
-name: Deploy to GitHub Pages (alef-clone)
+name: Deploy to GitHub Pages (one build, any repository name)
 
-# The clone serves one build of main at /alef-clone/ (the original repo's two-build release/staging setup is not used here).
+# A fork or clone serves one build of main at /<repository name>/ (the original repo's two-build release/staging setup is not used
+# here). The path is read from the repository's own name, so the same file works under any account and any name.
 on:
   push:
     branches: [main]
@@ -25,10 +26,12 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
-      - run: sed -i 's#/alef/favicon.svg#/alef-clone/favicon.svg#' index.html */index.html
+      - run: sed -i "s#/alef/favicon.svg#/${REPO}/favicon.svg#" index.html */index.html
+        env:
+          REPO: ${{ github.event.repository.name }}
       - run: npm run build
         env:
-          ALEF_BASE: /alef-clone/
+          ALEF_BASE: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: './dist'
